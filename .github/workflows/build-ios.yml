@@ -1,0 +1,38 @@
+name: Build LOK iOS apps
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Check Firebase config files
+        run: |
+          test -f LOK/GoogleService-Info.plist
+          test -f LOKAdmin/GoogleService-Info.plist
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build LOK
+        run: |
+          xcodebuild -project LOK.xcodeproj -scheme LOK \
+            -sdk iphoneos -configuration Release \
+            CODE_SIGNING_ALLOWED=NO build
+
+      - name: Build LOKAdmin
+        run: |
+          xcodebuild -project LOK.xcodeproj -scheme LOKAdmin \
+            -sdk iphoneos -configuration Release \
+            CODE_SIGNING_ALLOWED=NO build
+
+      - name: Note
+        run: echo "Unsigned builds are not installable IPAs. Configure Apple signing to export installable IPA files."

@@ -80,32 +80,63 @@ workflows:
 
           echo "Both apps verified successfully."
 
-      - name: Package Two Separate Apps
+      - name: Package Two Apps and Create Unsigned IPAs
         script: |
           set -e
 
           mkdir -p artifacts
 
+          FRONTEND="build/LOK/Build/Products/Release-iphoneos/LOK.app"
+          ADMIN="build/LOKAdmin/Build/Products/Release-iphoneos/LOKAdmin.app"
+
+          test -d "$FRONTEND"
+          test -d "$ADMIN"
+
+          # Preserve the original app archives.
           ditto -c -k --sequesterRsrc --keepParent \
-            build/LOK/Build/Products/Release-iphoneos/LOK.app \
-            artifacts/LOK.app.zip
+            "$FRONTEND" artifacts/LOK.app.zip
 
           ditto -c -k --sequesterRsrc --keepParent \
-            build/LOKAdmin/Build/Products/Release-iphoneos/LOKAdmin.app \
-            artifacts/LOKAdmin.app.zip
+            "$ADMIN" artifacts/LOKAdmin.app.zip
 
-          echo "Checking frontend archive..."
-          unzip -Z1 artifacts/LOK.app.zip | head -20
-          unzip -Z1 artifacts/LOK.app.zip | grep -q 'LOK.app/Info.plist'
+          # Create standard IPA structure.
+          mkdir -p artifacts/LOK-Payload/Payload
+          mkdir -p artifacts/LOKAdmin-Payload/Payload
 
-          echo "Checking admin archive..."
-          unzip -Z1 artifacts/LOKAdmin.app.zip | head -20
-          unzip -Z1 artifacts/LOKAdmin.app.zip | grep -q 'LOKAdmin.app/Info.plist'
+          ditto "$FRONTEND" \
+            artifacts/LOK-Payload/Payload/LOK.app
 
-          echo "Both ZIP archives verified."
+          ditto "$ADMIN" \
+            artifacts/LOKAdmin-Payload/Payload/LOKAdmin.app
+
+          # Package frontend IPA.
+          (
+            cd artifacts/LOK-Payload
+            ditto -c -k --sequesterRsrc --keepParent \
+              Payload ../LOK.ipa
+          )
+
+          # Package admin IPA.
+          (
+            cd artifacts/LOKAdmin-Payload
+            ditto -c -k --sequesterRsrc --keepParent \
+              Payload ../LOKAdmin.ipa
+          )
+
+          # Verify IPA structure.
+          unzip -Z1 artifacts/LOK.ipa \
+            | grep -q '^Payload/LOK.app/Info.plist$'
+
+          unzip -Z1 artifacts/LOKAdmin.ipa \
+            | grep -q '^Payload/LOKAdmin.app/Info.plist$'
+
+          echo "Both unsigned IPA archives verified."
+          ls -lh artifacts/LOK.ipa artifacts/LOKAdmin.ipa
 
     artifacts:
       - artifacts/LOK.app.zip
       - artifacts/LOKAdmin.app.zip
+      - artifacts/LOK.ipa
+      - artifacts/LOKAdmin.ipa
       - build/LOK/Build/Products/Release-iphoneos/*.dSYM
       - build/LOKAdmin/Build/Products/Release-iphoneos/*.dSYM

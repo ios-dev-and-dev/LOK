@@ -1,0 +1,84 @@
+
+version: 2.1
+
+jobs:
+  build-ios:
+    macos:
+      xcode: "27.1.0"
+    resource_class: m4pro.medium
+
+    steps:
+      - checkout
+
+      - run:
+          name: Check Xcode
+          command: |
+            xcodebuild -version
+            xcode-select -p
+
+      - run:
+          name: Install XcodeGen
+          command: |
+            if ! command -v xcodegen >/dev/null 2>&1; then
+              brew install xcodegen
+            fi
+            xcodegen --version
+
+      - run:
+          name: Generate Xcode Project
+          command: |
+            xcodegen generate
+            test -d LOK.xcodeproj
+
+      - run:
+          name: Resolve Swift Packages
+          command: |
+            xcodebuild \
+              -resolvePackageDependencies \
+              -project LOK.xcodeproj
+
+      - run:
+          name: Build LOK Frontend
+          command: |
+            xcodebuild \
+              -project LOK.xcodeproj \
+              -scheme LOK \
+              -configuration Release \
+              -sdk iphoneos \
+              -derivedDataPath build/LOK \
+              CODE_SIGNING_ALLOWED=NO \
+              build
+
+      - run:
+          name: Build LOKAdmin
+          command: |
+            xcodebuild \
+              -project LOK.xcodeproj \
+              -scheme LOKAdmin \
+              -configuration Release \
+              -sdk iphoneos \
+              -derivedDataPath build/LOKAdmin \
+              CODE_SIGNING_ALLOWED=NO \
+              build
+
+      - run:
+          name: Package Build Artifacts
+          command: |
+            mkdir -p artifacts
+
+            ditto -c -k --sequesterRsrc --keepParent \
+              build/LOK/Build/Products/Release-iphoneos/LOK.app \
+              artifacts/LOK.app.zip
+
+            ditto -c -k --sequesterRsrc --keepParent \
+              build/LOKAdmin/Build/Products/Release-iphoneos/LOKAdmin.app \
+              artifacts/LOKAdmin.app.zip
+
+      - store_artifacts:
+          path: artifacts
+          destination: ios-builds
+
+workflows:
+  build:
+    jobs:
+      - build-ios

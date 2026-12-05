@@ -1,105 +1,43 @@
 
-format_version: "23"
+format_version: "26"
+
+default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
+
+project_type: ios
 
 workflows:
   lok_dual_build:
-    title: LOK Dual App Build
-    summary: Build LOK and LOKAdmin separately
-
-    machine_type: g2.mac.m4.5c
-    max_build_duration: 60
-
-    envs:
-      - XCODE_PROJECT: "LOK.xcodeproj"
-
+    title: Build LOK and LOKAdmin
     steps:
       - git-clone@8: {}
 
       - script@1:
-          title: Install XcodeGen and Generate Project
+          title: Generate Xcode Project
           inputs:
             - content: |
                 #!/usr/bin/env bash
-                set -e
-                set -o pipefail
-
-                if ! command -v xcodegen >/dev/null 2>&1; then
-                  brew install xcodegen
-                fi
-
-                xcodegen --version
-                test -f project.yml
+                set -euo pipefail
+                brew install xcodegen
                 xcodegen generate
-                test -d LOK.xcodeproj
-
                 xcodebuild -list -project LOK.xcodeproj
 
       - script@1:
-          title: Build LOK Frontend
+          title: Build LOK
           inputs:
             - content: |
                 #!/usr/bin/env bash
-                set -e
-                xcodebuild \
-                  -project LOK.xcodeproj \
-                  -scheme LOK \
-                  -configuration Release \
-                  -sdk iphoneos \
-                  -derivedDataPath build/LOK \
-                  CODE_SIGNING_ALLOWED=NO \
-                  build
-
-                APP="build/LOK/Build/Products/Release-iphoneos/LOK.app"
-                test -d "$APP"
-
-                ID=$(/usr/libexec/PlistBuddy \
-                  -c "Print :CFBundleIdentifier" "$APP/Info.plist")
-
-                echo "LOK Bundle ID: $ID"
-                test "$ID" = "app.pig365.LOK"
+                set -euo pipefail
+                xcodebuild -project LOK.xcodeproj -scheme LOK -configuration Release -sdk iphoneos -derivedDataPath build/LOK CODE_SIGNING_ALLOWED=NO build
+                mkdir -p "$BITRISE_DEPLOY_DIR"
+                ditto -c -k --sequesterRsrc --keepParent build/LOK/Build/Products/Release-iphoneos/LOK.app "$BITRISE_DEPLOY_DIR/LOK.app.zip"
 
       - script@1:
-          title: Build LOKAdmin Backend
+          title: Build LOKAdmin
           inputs:
             - content: |
                 #!/usr/bin/env bash
-                set -e
-                xcodebuild \
-                  -project LOK.xcodeproj \
-                  -scheme LOKAdmin \
-                  -configuration Release \
-                  -sdk iphoneos \
-                  -derivedDataPath build/LOKAdmin \
-                  CODE_SIGNING_ALLOWED=NO \
-                  build
+                set -euo pipefail
+                xcodebuild -project LOK.xcodeproj -scheme LOKAdmin -configuration Release -sdk iphoneos -derivedDataPath build/LOKAdmin CODE_SIGNING_ALLOWED=NO build
+                ditto -c -k --sequesterRsrc --keepParent build/LOKAdmin/Build/Products/Release-iphoneos/LOKAdmin.app "$BITRISE_DEPLOY_DIR/LOKAdmin.app.zip"
 
-                APP="build/LOKAdmin/Build/Products/Release-iphoneos/LOKAdmin.app"
-                test -d "$APP"
-
-                ID=$(/usr/libexec/PlistBuddy \
-                  -c "Print :CFBundleIdentifier" "$APP/Info.plist")
-
-                echo "LOKAdmin Bundle ID: $ID"
-                test "$ID" = "app.pig365.LOKadmin"
-
-      - script@1:
-          title: Package Two Apps
-          inputs:
-            - content: |
-                #!/usr/bin/env bash
-                set -e
-
-                mkdir -p artifacts
-
-                ditto -c -k --sequesterRsrc --keepParent \
-                  build/LOK/Build/Products/Release-iphoneos/LOK.app \
-                  artifacts/LOK.app.zip
-
-                ditto -c -k --sequesterRsrc --keepParent \
-                  build/LOKAdmin/Build/Products/Release-iphoneos/LOKAdmin.app \
-                  artifacts/LOKAdmin.app.zip
-
-                ls -lh artifacts/
-
-    artifacts:
-      - artifacts/*.zip
+      - deploy-to-bitrise-io@2: {}

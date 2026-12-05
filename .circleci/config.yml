@@ -46,11 +46,13 @@ jobs:
               -configuration Release \
               -sdk iphoneos \
               -derivedDataPath build/LOK \
+              PRODUCT_NAME=LOK \
+              PRODUCT_BUNDLE_IDENTIFIER=app.pig365.LOK \
               CODE_SIGNING_ALLOWED=NO \
               build
 
       - run:
-          name: Build LOKAdmin
+          name: Build LOKAdmin Backend
           command: |
             xcodebuild \
               -project LOK.xcodeproj \
@@ -58,12 +60,43 @@ jobs:
               -configuration Release \
               -sdk iphoneos \
               -derivedDataPath build/LOKAdmin \
+              PRODUCT_NAME=LOKAdmin \
+              PRODUCT_BUNDLE_IDENTIFIER=app.pig365.LOKadmin \
               CODE_SIGNING_ALLOWED=NO \
               build
 
       - run:
-          name: Package Build Artifacts
+          name: Verify Both Apps
           command: |
+            set -e
+
+            FRONTEND="build/LOK/Build/Products/Release-iphoneos/LOK.app"
+            ADMIN="build/LOKAdmin/Build/Products/Release-iphoneos/LOKAdmin.app"
+
+            test -d "$FRONTEND"
+            test -d "$ADMIN"
+
+            FRONTEND_ID=$(/usr/libexec/PlistBuddy \
+              -c "Print :CFBundleIdentifier" \
+              "$FRONTEND/Info.plist")
+
+            ADMIN_ID=$(/usr/libexec/PlistBuddy \
+              -c "Print :CFBundleIdentifier" \
+              "$ADMIN/Info.plist")
+
+            echo "Frontend Bundle ID: $FRONTEND_ID"
+            echo "Admin Bundle ID: $ADMIN_ID"
+
+            test "$FRONTEND_ID" = "app.pig365.LOK"
+            test "$ADMIN_ID" = "app.pig365.LOKadmin"
+
+            echo "Both apps verified successfully."
+
+      - run:
+          name: Package Two Separate Apps
+          command: |
+            set -e
+
             mkdir -p artifacts
 
             ditto -c -k --sequesterRsrc --keepParent \
@@ -73,6 +106,17 @@ jobs:
             ditto -c -k --sequesterRsrc --keepParent \
               build/LOKAdmin/Build/Products/Release-iphoneos/LOKAdmin.app \
               artifacts/LOKAdmin.app.zip
+
+            echo "Checking frontend archive..."
+            unzip -Z1 artifacts/LOK.app.zip | head -20
+
+            echo "Checking admin archive..."
+            unzip -Z1 artifacts/LOKAdmin.app.zip | head -20
+
+            unzip -Z1 artifacts/LOK.app.zip | grep -q 'LOK.app/Info.plist'
+            unzip -Z1 artifacts/LOKAdmin.app.zip | grep -q 'LOKAdmin.app/Info.plist'
+
+            echo "Both ZIP archives verified."
 
       - store_artifacts:
           path: artifacts

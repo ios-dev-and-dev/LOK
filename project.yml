@@ -1,42 +1,59 @@
+
 name: LOK
+
 options:
   bundleIdPrefix: app.pig365
   deploymentTarget:
     iOS: "16.0"
+
 packages:
   Firebase:
     url: https://github.com/firebase/firebase-ios-sdk
     from: 11.0.0
+
 targets:
   LOK:
     type: application
     platform: iOS
+
     sources:
       - path: Shared
       - path: LOK
+
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.pig365.LOK
+        PRODUCT_NAME: LOK
+        INFOPLIST_FILE: ""
+        GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: LOK
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         SWIFT_VERSION: 5.0
+
     dependencies:
       - package: Firebase
         product: FirebaseCore
       - package: Firebase
         product: FirebaseDatabase
+
   LOKAdmin:
     type: application
     platform: iOS
+
     sources:
       - path: Shared
       - path: LOKAdmin
+
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.pig365.LOKadmin
+        PRODUCT_NAME: LOKAdmin
+        INFOPLIST_FILE: ""
+        GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: LOK Admin
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         SWIFT_VERSION: 5.0
+
     dependencies:
       - package: Firebase
         product: FirebaseCore

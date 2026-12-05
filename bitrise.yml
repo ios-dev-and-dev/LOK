@@ -8,6 +8,7 @@ project_type: ios
 workflows:
   lok_dual_build:
     title: Build LOK and LOKAdmin
+
     steps:
       - git-clone@8: {}
 
@@ -17,9 +18,21 @@ workflows:
             - content: |
                 #!/usr/bin/env bash
                 set -euo pipefail
-                brew install xcodegen
+
+                if ! brew list xcodegen >/dev/null 2>&1; then
+                  brew install xcodegen
+                fi
+
                 xcodegen generate
+
+                if [ ! -d "LOK.xcodeproj" ]; then
+                  echo "ERROR: LOK.xcodeproj was not generated."
+                  exit 1
+                fi
+
                 xcodebuild -list -project LOK.xcodeproj
+
+                mkdir -p "$BITRISE_DEPLOY_DIR"
 
       - script@1:
           title: Build LOK
@@ -27,9 +40,26 @@ workflows:
             - content: |
                 #!/usr/bin/env bash
                 set -euo pipefail
-                xcodebuild -project LOK.xcodeproj -scheme LOK -configuration Release -sdk iphoneos -derivedDataPath build/LOK CODE_SIGNING_ALLOWED=NO build
-                mkdir -p "$BITRISE_DEPLOY_DIR"
-                ditto -c -k --sequesterRsrc --keepParent build/LOK/Build/Products/Release-iphoneos/LOK.app "$BITRISE_DEPLOY_DIR/LOK.app.zip"
+
+                xcodebuild \
+                  -project LOK.xcodeproj \
+                  -scheme LOK \
+                  -configuration Release \
+                  -sdk iphoneos \
+                  -derivedDataPath build/LOK \
+                  CODE_SIGNING_ALLOWED=NO \
+                  build
+
+                APP_PATH="build/LOK/Build/Products/Release-iphoneos/LOK.app"
+
+                if [ ! -d "$APP_PATH" ]; then
+                  echo "ERROR: LOK.app was not generated."
+                  exit 1
+                fi
+
+                ditto -c -k --sequesterRsrc --keepParent \
+                  "$APP_PATH" \
+                  "$BITRISE_DEPLOY_DIR/LOK.app.zip"
 
       - script@1:
           title: Build LOKAdmin
@@ -37,7 +67,25 @@ workflows:
             - content: |
                 #!/usr/bin/env bash
                 set -euo pipefail
-                xcodebuild -project LOK.xcodeproj -scheme LOKAdmin -configuration Release -sdk iphoneos -derivedDataPath build/LOKAdmin CODE_SIGNING_ALLOWED=NO build
-                ditto -c -k --sequesterRsrc --keepParent build/LOKAdmin/Build/Products/Release-iphoneos/LOKAdmin.app "$BITRISE_DEPLOY_DIR/LOKAdmin.app.zip"
+
+                xcodebuild \
+                  -project LOK.xcodeproj \
+                  -scheme LOKAdmin \
+                  -configuration Release \
+                  -sdk iphoneos \
+                  -derivedDataPath build/LOKAdmin \
+                  CODE_SIGNING_ALLOWED=NO \
+                  build
+
+                APP_PATH="build/LOKAdmin/Build/Products/Release-iphoneos/LOKAdmin.app"
+
+                if [ ! -d "$APP_PATH" ]; then
+                  echo "ERROR: LOKAdmin.app was not generated."
+                  exit 1
+                fi
+
+                ditto -c -k --sequesterRsrc --keepParent \
+                  "$APP_PATH" \
+                  "$BITRISE_DEPLOY_DIR/LOKAdmin.app.zip"
 
       - deploy-to-bitrise-io@2: {}

@@ -1,7 +1,7 @@
 
 workflows:
   lok-ios-build:
-    name: LOK iOS IPA Only
+    name: LOK iOS IPA ZIP Only
     max_build_duration: 60
     instance_type: mac_mini_m2
 
@@ -80,11 +80,13 @@ workflows:
 
           echo "Both apps verified successfully."
 
-      - name: Package Two Unsigned IPAs
+      - name: Package Two IPA ZIP Files
         script: |
           set -e
 
           mkdir -p artifacts
+          mkdir -p package/LOK/Payload
+          mkdir -p package/LOKAdmin/Payload
 
           FRONTEND="build/LOK/Build/Products/Release-iphoneos/LOK.app"
           ADMIN="build/LOKAdmin/Build/Products/Release-iphoneos/LOKAdmin.app"
@@ -92,28 +94,40 @@ workflows:
           test -d "$FRONTEND"
           test -d "$ADMIN"
 
-          mkdir -p package/LOK/Payload
-          mkdir -p package/LOKAdmin/Payload
-
+          # Build the LOK IPA
           ditto "$FRONTEND" package/LOK/Payload/LOK.app
-          ditto "$ADMIN" package/LOKAdmin/Payload/LOKAdmin.app
 
           (
             cd package/LOK
-            ditto -c -k --sequesterRsrc --keepParent Payload ../../artifacts/LOK.ipa
+            zip -qr ../../artifacts/LOK.ipa Payload
           )
+
+          # Build the LOKAdmin IPA
+          ditto "$ADMIN" package/LOKAdmin/Payload/LOKAdmin.app
 
           (
             cd package/LOKAdmin
-            ditto -c -k --sequesterRsrc --keepParent Payload ../../artifacts/LOKAdmin.ipa
+            zip -qr ../../artifacts/LOKAdmin.ipa Payload
           )
 
-          unzip -Z1 artifacts/LOK.ipa | grep -q '^Payload/LOK.app/Info.plist$'
-          unzip -Z1 artifacts/LOKAdmin.ipa | grep -q '^Payload/LOKAdmin.app/Info.plist$'
+          # Verify the IPA files
+          unzip -Z1 artifacts/LOK.ipa \
+            | grep -q '^Payload/LOK.app/Info.plist$'
 
-          echo "Unsigned IPA files created successfully:"
-          ls -lh artifacts/LOK.ipa artifacts/LOKAdmin.ipa
+          unzip -Z1 artifacts/LOKAdmin.ipa \
+            | grep -q '^Payload/LOKAdmin.app/Info.plist$'
+
+          # Wrap each IPA in a ZIP file
+          zip -q artifacts/LOK.ipa.zip artifacts/LOK.ipa
+          zip -q artifacts/LOKAdmin.ipa.zip artifacts/LOKAdmin.ipa
+
+          # Verify the outer ZIP files
+          unzip -t artifacts/LOK.ipa.zip
+          unzip -t artifacts/LOKAdmin.ipa.zip
+
+          echo "IPA ZIP files created successfully:"
+          ls -lh artifacts/LOK.ipa.zip artifacts/LOKAdmin.ipa.zip
 
     artifacts:
-      - artifacts/LOK.ipa
-      - artifacts/LOKAdmin.ipa
+      - artifacts/LOK.ipa.zip
+      - artifacts/LOKAdmin.ipa.zip
